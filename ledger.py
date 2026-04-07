@@ -10,6 +10,7 @@ import re
 import sqlite3
 import threading
 import time
+import tomllib
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -25,9 +26,12 @@ from sse_starlette.sse import EventSourceResponse
 import uvicorn
 
 # ── Configuration ─────────────────────────────────────────────────────────────
-# Sites and apps are defined in config.py (not committed — see config.example.py).
+# Sites and apps are defined in config.toml (not committed — see config.example.toml).
 
-from config import SITES, APPS
+with open(Path(__file__).parent / "config.toml", "rb") as _f:
+    _cfg = tomllib.load(_f)
+SITES = _cfg.get("sites", {})
+APPS  = _cfg.get("apps", {})
 
 DB_PATH   = Path("/var/lib/ledger/ledger.db")
 STATIC    = Path(__file__).parent / "static"

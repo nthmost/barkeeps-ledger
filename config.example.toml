@@ -1,0 +1,21 @@
+# Copy this to config.toml and fill in your sites and apps.
+
+# Sites are tracked by page hits.
+# Key is the domain label; value is the Apache access log path.
+[sites]
+"example.com" = "/var/log/apache2/example.com_access.log"
+# "another.example.com" = "/var/log/apache2/another.example.com_access.log"
+
+# Apps are tracked by distinct active users rather than per-page hits.
+# Use url_prefix to track a subpath within an existing site's log.
+
+# Full-domain app:
+# [apps."myapp.example.com"]
+# log  = "/var/log/apache2/myapp.example.com_access.log"
+# site = "myapp.example.com"
+
+# Subpath app (shares example.com's log):
+# [apps.myapp-subpath]
+# log        = "/var/log/apache2/example.com_access.log"
+# site       = "example.com"
+# url_prefix = "/myapp/"

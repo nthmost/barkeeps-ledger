@@ -19,35 +19,31 @@ Live website activity monitor for Apache-served sites. Tails access logs in real
 
 ## Configuration
 
-Copy `config.example.py` to `config.py` and fill in your sites:
+Copy `config.example.toml` to `config.toml` and fill in your sites:
 
 ```bash
-cp config.example.py config.py
+cp config.example.toml config.toml
 ```
 
 **Sites** are tracked by page hits:
 
-```python
-SITES = {
-    "example.com":   "/var/log/apache2/example.com_access.log",
-    "another.com":   "/var/log/apache2/another.com_access.log",
-}
+```toml
+[sites]
+"example.com" = "/var/log/apache2/example.com_access.log"
+"another.com" = "/var/log/apache2/another.com_access.log"
 ```
 
 **Apps** are tracked by distinct active users rather than per-page hit counts. Use `url_prefix` to track a subpath within an existing site's log:
 
-```python
-APPS = {
-    "myapp.example.com": {
-        "log":  "/var/log/apache2/myapp.example.com_access.log",
-        "site": "myapp.example.com",
-    },
-    "myapp-subpath": {
-        "log":        "/var/log/apache2/example.com_access.log",
-        "site":       "example.com",
-        "url_prefix": "/myapp/",
-    },
-}
+```toml
+[apps."myapp.example.com"]
+log  = "/var/log/apache2/myapp.example.com_access.log"
+site = "myapp.example.com"
+
+[apps.myapp-subpath]
+log        = "/var/log/apache2/example.com_access.log"
+site       = "example.com"
+url_prefix = "/myapp/"
 ```
 
 ## Stack
@@ -63,7 +59,7 @@ APPS = {
 /home/user/ledger/       ← app files (synced from this repo)
   ledger.py
   backfill.py
-  config.py              ← your personal config (not committed)
+  config.toml              ← your personal config (not committed)
   requirements.txt
   ledger.service
   static/index.html
@@ -99,7 +95,7 @@ sudo apache2ctl configtest && sudo systemctl reload apache2
 ## Updating
 
 ```bash
-rsync -av --exclude venv/ --exclude __pycache__ --exclude config.py . user@host:/home/user/ledger/
+rsync -av --exclude venv/ --exclude __pycache__ --exclude config.toml . user@host:/home/user/ledger/
 ssh user@host sudo systemctl restart ledger
 ```
 

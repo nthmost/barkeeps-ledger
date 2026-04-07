@@ -9,11 +9,15 @@ import json
 import re
 import sqlite3
 import time
+import tomllib
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from config import SITES, APPS
+with open(Path(__file__).parent / "config.toml", "rb") as _f:
+    _cfg = tomllib.load(_f)
+SITES = _cfg.get("sites", {})
+APPS  = _cfg.get("apps", {})
 
 DB_PATH = Path("/var/lib/ledger/ledger.db")
 CUTOFF  = int(time.time()) - (30 * 86400)
