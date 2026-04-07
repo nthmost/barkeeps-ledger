@@ -1,0 +1,14 @@
+[Unit]
+Description=The Barkeep's Ledger — live website activity monitor
+After=network.target apache2.service
+
+[Service]
+Type=simple
+User=user
+WorkingDirectory=/home/user/ledger
+ExecStart=/home/user/ledger/venv/bin/python ledger.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

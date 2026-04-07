@@ -1,0 +1,27 @@
+<VirtualHost *:80>
+    ServerName bar.example.com
+    Redirect permanent / https://bar.example.com/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName bar.example.com
+
+    SSLEngine on
+    SSLCertificateFile    /etc/letsencrypt/live/bar.example.com/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/bar.example.com/privkey.pem
+
+    ProxyPreserveHost On
+    ProxyPass        / http://127.0.0.1:8765/
+    ProxyPassReverse / http://127.0.0.1:8765/
+
+    # SSE requires these headers to pass through cleanly
+    ProxyPass        /stream http://127.0.0.1:8765/stream flushpackets=on
+    ProxyPassReverse /stream http://127.0.0.1:8765/stream
+
+    # Don't buffer SSE responses
+    SetEnv proxy-sendchunked 1
+
+    LogLevel warn
+    ErrorLog  ${APACHE_LOG_DIR}/bar.example.com_error.log
+    CustomLog ${APACHE_LOG_DIR}/bar.example.com_access.log combined
+</VirtualHost>

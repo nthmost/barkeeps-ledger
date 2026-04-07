@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Barkeep's Ledger</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --amber:   #c8932a;
+    --amber2:  #e8a830;
+    --dim:     #7a5a18;
+    --green:   #4a9c5a;
+    --red:     #8a3030;
+    --bg:      #080806;
+    --bg2:     #0e0e0a;
+    --border:  #2a2416;
+    --text:    #b8832a;
+    --faint:   #3a2e14;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    font-size: 13px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  #header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 10px 16px 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+  }
+  #title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--amber2);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  #clock {
+    color: var(--dim);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  #status-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--dim);
+    margin-right: 6px;
+    vertical-align: middle;
+    transition: background 0.3s;
+  }
+  #status-dot.live { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+  /* ── Window selector ── */
+  #window-bar {
+    padding: 5px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  #window-bar span { color: var(--faint); margin-right: 4px; font-size: 11px; text-transform: uppercase; }
+  .win-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 2px 8px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: all 0.15s;
+  }
+  .win-btn:hover { border-color: var(--amber); color: var(--amber); }
+  .win-btn.active { border-color: var(--amber2); color: var(--amber2); background: var(--faint); }
+
+  /* ── Main layout ── */
+  #main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ── Rankings panel ── */
+  #rankings {
+    flex: 1.4;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 7px 14px 6px;
+    border-bottom: 1px solid var(--border);
+    color: var(--dim);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    background: var(--bg2);
+  }
+  #rankings-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+  }
+  .rank-row {
+    display: flex;
+    align-items: center;
+    padding: 5px 14px;
+    cursor: pointer;
+    transition: background 0.1s;
+    gap: 8px;
+  }
+  .rank-row:hover { background: var(--faint); }
+  .rank-row.selected { background: var(--faint); border-left: 2px solid var(--amber2); padding-left: 12px; }
+  .rank-num {
+    color: var(--dim);
+    min-width: 22px;
+    font-size: 11px;
+  }
+  .rank-site {
+    color: var(--dim);
+    font-size: 10px;
+    min-width: 110px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rank-visit {
+    color: var(--faint);
+    font-size: 16px;
+    padding: 0 5px;
+    flex-shrink: 0;
+    text-decoration: none;
+    line-height: 1;
+    transition: color 0.15s;
+  }
+  .rank-visit:hover { color: var(--amber2); }
+  .rank-url {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--amber);
+  }
+  .rank-bar-wrap {
+    width: 80px;
+    height: 8px;
+    background: var(--faint);
+    flex-shrink: 0;
+  }
+  .rank-bar {
+    height: 100%;
+    background: var(--amber);
+    transition: width 0.4s ease;
+  }
+  .rank-count {
+    min-width: 28px;
+    text-align: right;
+    color: var(--amber2);
+    font-size: 12px;
+  }
+
+  /* ── Apps bar ── */
+  #apps-bar {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+  }
+  .app-chip {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 6px 18px;
+    border-right: 1px solid var(--border);
+  }
+  .app-name {
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 0.06em;
+  }
+  .app-count {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--amber2);
+    line-height: 1;
+    transition: color 0.3s;
+  }
+  .app-count.pulse { color: var(--green); }
+  .app-label {
+    font-size: 10px;
+    color: var(--faint);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* ── Origins panel ── */
+  #origins {
+    width: 240px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #origins-list {
+    flex: 0.8;
+    overflow-y: auto;
+    padding: 4px 0;
+    min-height: 0;
+  }
+  #cities-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+    min-height: 0;
+  }
+  #sparkline-wrap {
+    height: 68px;
+    flex-shrink: 0;
+    padding: 6px 10px 4px;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .spark-bar {
+    flex: 1;
+    background: var(--amber);
+    opacity: 0.45;
+    min-height: 1px;
+    transition: height 0.4s ease;
+  }
+  .spark-bar.current {
+    opacity: 1;
+    background: var(--amber2);
+    box-shadow: 0 0 5px var(--amber);
+  }
+  .origin-row {
+    display: flex;
+    align-items: center;
+    padding: 4px 14px;
+    gap: 7px;
+  }
+  .flag { font-size: 14px; min-width: 20px; text-align: center; }
+  .origin-country {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--amber);
+    font-size: 12px;
+  }
+  .origin-bar-wrap {
+    width: 50px;
+    height: 6px;
+    background: var(--faint);
+    flex-shrink: 0;
+  }
+  .origin-bar {
+    height: 100%;
+    background: var(--green);
+    transition: width 0.4s ease;
+  }
+  .origin-count {
+    min-width: 24px;
+    text-align: right;
+    color: var(--dim);
+    font-size: 11px;
+  }
+
+  /* ── Right panel (referrers + visitors) ── */
+  #right-panel {
+    width: 260px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #referrers {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+  #referrers-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+  }
+  .ref-row {
+    display: flex;
+    align-items: center;
+    padding: 4px 14px;
+    gap: 8px;
+  }
+  .ref-source {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--amber);
+    font-size: 12px;
+  }
+  .ref-source.direct   { color: var(--dim); }
+  .ref-source.internal { color: var(--dim); font-style: italic; }
+  .ref-count {
+    min-width: 24px;
+    text-align: right;
+    color: var(--dim);
+    font-size: 11px;
+  }
+  #ref-label {
+    padding: 7px 14px 6px;
+    border-bottom: 1px solid var(--border);
+    color: var(--dim);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    background: var(--bg2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #ref-page {
+    padding: 4px 14px 6px;
+    border-bottom: 1px solid var(--border);
+    color: var(--amber);
+    font-size: 11px;
+    min-height: 26px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--bg2);
+  }
+  .no-data { padding: 10px 14px; color: var(--faint); font-size: 11px; }
+
+  /* ── Visitors sub-panel ── */
+  #visitors {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 80px;
+  }
+  #visitors-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+  }
+  .visitor-row {
+    display: flex;
+    align-items: center;
+    padding: 3px 14px;
+    gap: 8px;
+  }
+  .visitor-ip {
+    font-size: 12px;
+    color: var(--amber);
+    cursor: pointer;
+    font-family: inherit;
+    background: none;
+    border: none;
+    padding: 0;
+    text-decoration: underline;
+    text-decoration-color: var(--faint);
+    transition: color 0.15s;
+    flex-shrink: 0;
+  }
+  .visitor-ip:hover { color: var(--amber2); text-decoration-color: var(--amber2); }
+  .visitor-geo {
+    flex: 1;
+    font-size: 11px;
+    color: var(--dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .visitor-hits {
+    font-size: 11px;
+    color: var(--faint);
+    min-width: 20px;
+    text-align: right;
+  }
+
+  /* ── Traceroute modal ── */
+  #tr-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  #tr-modal.open { display: flex; }
+  #tr-box {
+    background: var(--bg2);
+    border: 1px solid var(--amber);
+    width: 560px;
+    max-height: 70vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 0 40px rgba(200,147,42,0.15);
+  }
+  #tr-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+  #tr-title {
+    font-size: 12px;
+    color: var(--amber2);
+    letter-spacing: 0.08em;
+  }
+  #tr-close {
+    background: none;
+    border: none;
+    color: var(--dim);
+    font-size: 16px;
+    cursor: pointer;
+    font-family: inherit;
+    padding: 0 4px;
+    line-height: 1;
+  }
+  #tr-close:hover { color: var(--amber); }
+  #tr-output {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 14px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text);
+    white-space: pre;
+  }
+  #tr-output .tr-hop  { color: var(--amber); }
+  #tr-output .tr-done { color: var(--green); margin-top: 6px; font-style: italic; }
+
+  /* ── Ticker ── */
+  #ticker {
+    border-top: 1px solid var(--border);
+    background: var(--bg2);
+    height: 92px;
+    overflow: hidden;
+    padding: 4px 0;
+  }
+  .tick-row {
+    display: flex;
+    align-items: center;
+    padding: 2px 14px;
+    gap: 8px;
+    font-size: 11px;
+    opacity: 0;
+    animation: fadein 0.3s ease forwards;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .tick-time { color: var(--faint); min-width: 56px; }
+  .tick-site { color: var(--dim);   min-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+  .tick-url  { color: var(--amber); flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .tick-geo  { color: var(--dim);   min-width: 130px; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+  .tick-ref  { color: var(--faint); min-width: 100px; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── Scrollbars ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--dim); }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div id="title"><span id="status-dot"></span>The Barkeep's Ledger</div>
+  <div id="clock">──</div>
+</div>
+
+<div id="window-bar">
+  <span>window</span>
+  <button class="win-btn" data-w="300">5m</button>
+  <button class="win-btn active" data-w="900">15m</button>
+  <button class="win-btn" data-w="3600">1h</button>
+  <button class="win-btn" data-w="21600">6h</button>
+  <button class="win-btn" data-w="86400">24h</button>
+  <button class="win-btn" data-w="604800">7d</button>
+  <button class="win-btn" data-w="1209600">14d</button>
+  <button class="win-btn" data-w="1814400">21d</button>
+  <button class="win-btn" data-w="2419200">28d</button>
+</div>
+
+<div id="apps-bar"></div>
+
+<div id="main">
+  <div id="rankings">
+    <div class="panel-header">Reading Now</div>
+    <div id="rankings-list"><div class="no-data">waiting for data…</div></div>
+  </div>
+
+  <div id="origins">
+    <div class="panel-header">Traffic · 24h</div>
+    <div id="sparkline-wrap"></div>
+    <div class="panel-header" id="origins-header">Origins</div>
+    <div id="origins-list"><div class="no-data">──</div></div>
+    <div class="panel-header" id="cities-header">Cities</div>
+    <div id="cities-list"><div class="no-data">──</div></div>
+  </div>
+
+  <div id="right-panel">
+    <div id="referrers">
+      <div id="ref-label">Referred By</div>
+      <div id="ref-page">← click a page</div>
+      <div id="referrers-list"><div class="no-data">──</div></div>
+    </div>
+    <div id="visitors">
+      <div class="panel-header">Readers</div>
+      <div id="visitors-list"><div class="no-data">──</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="tr-modal">
+  <div id="tr-box">
+    <div id="tr-header">
+      <span id="tr-title">traceroute</span>
+      <button id="tr-close">✕</button>
+    </div>
+    <div id="tr-output"></div>
+  </div>
+</div>
+
+<div id="ticker"></div>
+
+<script>
+const SITES_ORDER = [
+  'nthmost.com', 'metapub.org', 'calvinchaos.com', 'knob.nthmost.com', 'rangersguild.org'
+];
+
+let window_s = 900;
+let selectedPage = null;  // {site, url}
+let rankingsData = [];
+let pollTimer = null;
+
+// ── Clock ──────────────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  document.getElementById('clock').textContent =
+    `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}  ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Country flag emoji ────────────────────────────────────────────────────
+function flag(cc) {
+  if (!cc || cc === '??' || cc.length !== 2) return '🌐';
+  return String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1F1E6 + c.charCodeAt(0) - 65));
+}
+
+// ── Relative time ─────────────────────────────────────────────────────────
+function reltime(ts) {
+  const d = Math.floor(Date.now()/1000) - ts;
+  if (d < 60)   return `${d}s ago`;
+  if (d < 3600) return `${Math.floor(d/60)}m ago`;
+  return `${Math.floor(d/3600)}h ago`;
+}
+
+// ── Ticker ────────────────────────────────────────────────────────────────
+const ticker = document.getElementById('ticker');
+function tickerAdd(hit) {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const t = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  const geo = [hit.city, hit.country_name].filter(Boolean).join(', ') || hit.country_code || '??';
+  const ref = (hit.referer && hit.referer !== 'direct') ? `← ${hit.referer}` : '· direct';
+
+  const row = document.createElement('div');
+  row.className = 'tick-row';
+  row.innerHTML =
+    `<span class="tick-time">${t}</span>` +
+    `<span class="tick-site">${hit.site}</span>` +
+    `<span class="tick-url">${hit.url}</span>` +
+    `<span class="tick-geo">${geo}</span>` +
+    `<span class="tick-ref">${ref}</span>`;
+
+  ticker.insertBefore(row, ticker.firstChild);
+  while (ticker.children.length > 6) ticker.removeChild(ticker.lastChild);
+}
+
+// ── Rankings ──────────────────────────────────────────────────────────────
+function renderRankings(data) {
+  rankingsData = data;
+  const list = document.getElementById('rankings-list');
+  if (!data.length) {
+    list.innerHTML = '<div class="no-data">no activity in window</div>';
+    return;
+  }
+  const max = data[0].hits;
+  list.innerHTML = '';
+  data.forEach((row, i) => {
+    const pct = Math.round((row.hits / max) * 100);
+    const isSel = selectedPage && selectedPage.site === row.site && selectedPage.url === row.url;
+    const div = document.createElement('div');
+    div.className = 'rank-row' + (isSel ? ' selected' : '');
+    div.dataset.site = row.site;
+    div.dataset.url  = row.url;
+    div.innerHTML =
+      `<span class="rank-num">${i+1}</span>` +
+      `<a class="rank-visit" href="https://${row.site}${row.url}" target="_blank" rel="noopener" title="open page">↗</a>` +
+      `<span class="rank-site">${row.site}</span>` +
+      `<span class="rank-url">${row.url}</span>` +
+      `<div class="rank-bar-wrap"><div class="rank-bar" style="width:${pct}%"></div></div>` +
+      `<span class="rank-count">${row.hits}</span>`;
+    div.addEventListener('click', e => {
+      if (e.target.classList.contains('rank-visit')) return;
+      selectPage(row.site, row.url);
+    });
+    list.appendChild(div);
+  });
+}
+
+// ── Origins ───────────────────────────────────────────────────────────────
+function renderOrigins(data) {
+  const list = document.getElementById('origins-list');
+  if (!data.length) {
+    list.innerHTML = '<div class="no-data">──</div>';
+    return;
+  }
+  const max = data[0].hits;
+  list.innerHTML = '';
+  data.forEach(row => {
+    const pct = Math.round((row.hits / max) * 100);
+    const div = document.createElement('div');
+    div.className = 'origin-row';
+    div.innerHTML =
+      `<span class="flag">${flag(row.code)}</span>` +
+      `<span class="origin-country">${row.country}</span>` +
+      `<div class="origin-bar-wrap"><div class="origin-bar" style="width:${pct}%"></div></div>` +
+      `<span class="origin-count">${row.hits}</span>`;
+    list.appendChild(div);
+  });
+}
+
+// ── Cities ────────────────────────────────────────────────────────────────
+function renderCities(data) {
+  const list = document.getElementById('cities-list');
+  if (!data.length) { list.innerHTML = '<div class="no-data">──</div>'; return; }
+  const max = data[0].hits;
+  list.innerHTML = '';
+  data.forEach(row => {
+    const pct = Math.round((row.hits / max) * 100);
+    const div = document.createElement('div');
+    div.className = 'origin-row';
+    div.innerHTML =
+      `<span class="flag">${flag(row.cc)}</span>` +
+      `<span class="origin-country">${row.city}</span>` +
+      `<div class="origin-bar-wrap"><div class="origin-bar" style="width:${pct}%"></div></div>` +
+      `<span class="origin-count">${row.hits}</span>`;
+    list.appendChild(div);
+  });
+}
+
+// ── Sparkline ─────────────────────────────────────────────────────────────
+function renderSparkline(data) {
+  const wrap = document.getElementById('sparkline-wrap');
+  const now = Math.floor(Date.now() / 1000);
+  const currentHour = Math.floor(now / 3600) * 3600;
+  const start = currentHour - 23 * 3600;
+  const hourMap = {};
+  data.forEach(d => { hourMap[d.hour] = d.hits; });
+  const hours = [];
+  for (let h = start; h <= currentHour; h += 3600) {
+    hours.push({ hour: h, hits: hourMap[h] || 0 });
+  }
+  const max = Math.max(...hours.map(h => h.hits), 1);
+  wrap.innerHTML = '';
+  hours.forEach(({ hour, hits }) => {
+    const bar = document.createElement('div');
+    bar.className = 'spark-bar' + (hour === currentHour ? ' current' : '');
+    bar.style.height = `${Math.max((hits / max) * 100, hits > 0 ? 3 : 0)}%`;
+    const t = new Date(hour * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    bar.title = `${t}: ${hits}`;
+    wrap.appendChild(bar);
+  });
+}
+
+// ── Secondary panels (origins + cities + sparkline) ───────────────────────
+function secondaryUrl(base, site, url, extraParams) {
+  const parts = [extraParams];
+  if (site && url) parts.push(`site=${encodeURIComponent(site)}&url=${encodeURIComponent(url)}`);
+  else if (site) parts.push(`site=${encodeURIComponent(site)}`);
+  const qs = parts.filter(Boolean).join('&');
+  return qs ? `${base}?${qs}` : base;
+}
+
+async function fetchSecondaryPanels(site, url) {
+  const label = site && url ? ` · ${url}` : '';
+  document.getElementById('origins-header').textContent = `Origins${label}`;
+  document.getElementById('cities-header').textContent = `Cities${label}`;
+  const [origins, cities, hourly] = await Promise.all([
+    fetch(secondaryUrl('/api/origins', site, url, `window=${window_s}`)).then(r => r.json()),
+    fetch(secondaryUrl('/api/cities',  site, url, `window=${window_s}`)).then(r => r.json()),
+    fetch(secondaryUrl('/api/hourly',  site, url, '')).then(r => r.json()),
+  ]);
+  renderOrigins(origins);
+  renderCities(cities);
+  renderSparkline(hourly);
+}
+
+// ── Referrers ─────────────────────────────────────────────────────────────
+function renderReferrers(data, page) {
+  const label = document.getElementById('ref-page');
+  label.textContent = page ? `${page.site}${page.url}` : '← click a page';
+  const list = document.getElementById('referrers-list');
+  if (!data.length) {
+    list.innerHTML = '<div class="no-data">no referrer data</div>';
+    return;
+  }
+  list.innerHTML = '';
+  data.forEach(row => {
+    const div = document.createElement('div');
+    div.className = 'ref-row';
+    const cls = row.referer === 'direct' ? 'direct' : row.referer === 'internal' ? 'internal' : '';
+    div.innerHTML =
+      `<span class="ref-source ${cls}">${row.referer}</span>` +
+      `<span class="ref-count">${row.hits}</span>`;
+    list.appendChild(div);
+  });
+}
+
+async function selectPage(site, url) {
+  selectedPage = {site, url};
+  document.querySelectorAll('.rank-row').forEach(r =>
+    r.classList.toggle('selected', r.dataset.site === site && r.dataset.url === url)
+  );
+  const [refs, visitors] = await Promise.all([
+    fetch(`/api/referrers?site=${encodeURIComponent(site)}&url=${encodeURIComponent(url)}&window=${window_s}`).then(r => r.json()),
+    fetch(`/api/visitors?site=${encodeURIComponent(site)}&url=${encodeURIComponent(url)}&window=${window_s}`).then(r => r.json()),
+  ]);
+  renderReferrers(refs, selectedPage);
+  renderVisitors(visitors);
+  fetchSecondaryPanels(site, url);
+}
+
+function renderVisitors(data) {
+  const list = document.getElementById('visitors-list');
+  if (!data.length) { list.innerHTML = '<div class="no-data">──</div>'; return; }
+  list.innerHTML = '';
+  data.forEach(v => {
+    const geo = [v.city, v.country].filter(Boolean).join(', ') || v.cc || '';
+    const row = document.createElement('div');
+    row.className = 'visitor-row';
+    row.innerHTML =
+      `<button class="visitor-ip" data-ip="${v.ip}">${v.ip}</button>` +
+      `<span class="visitor-geo">${flag(v.cc)} ${geo}</span>` +
+      `<span class="visitor-hits">${v.hits}</span>`;
+    row.querySelector('.visitor-ip').addEventListener('click', () => runTraceroute(v.ip));
+    list.appendChild(row);
+  });
+}
+
+// ── Traceroute ────────────────────────────────────────────────────────────────
+let _trES = null;
+
+function runTraceroute(ip) {
+  const modal  = document.getElementById('tr-modal');
+  const output = document.getElementById('tr-output');
+  const title  = document.getElementById('tr-title');
+
+  title.textContent = `traceroute  ${ip}`;
+  output.innerHTML  = '';
+  modal.classList.add('open');
+
+  if (_trES) { _trES.close(); _trES = null; }
+
+  _trES = new EventSource(`/api/traceroute?ip=${encodeURIComponent(ip)}`);
+  _trES.onmessage = e => {
+    if (e.data === '__done__') { _trES.close(); _trES = null; return; }
+    const line = document.createElement('div');
+    // Colour the hop number at the start of each line
+    const text = e.data.replace(/^(\s*\d+\s)/, '<span class="tr-hop">$1</span>');
+    line.innerHTML = text;
+    output.appendChild(line);
+    output.scrollTop = output.scrollHeight;
+  };
+  _trES.onerror = () => {
+    if (_trES) { _trES.close(); _trES = null; }
+    const line = document.createElement('div');
+    line.className = 'tr-done';
+    line.textContent = '── connection closed ──';
+    output.appendChild(line);
+  };
+}
+
+document.getElementById('tr-close').addEventListener('click', () => {
+  document.getElementById('tr-modal').classList.remove('open');
+  if (_trES) { _trES.close(); _trES = null; }
+});
+document.getElementById('tr-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) {
+    e.currentTarget.classList.remove('open');
+    if (_trES) { _trES.close(); _trES = null; }
+  }
+});
+
+// ── Polling ───────────────────────────────────────────────────────────────
+async function poll() {
+  const rankings = await fetch(`/api/rankings?window=${window_s}`).then(r => r.json());
+  renderRankings(rankings);
+  if (selectedPage) {
+    selectPage(selectedPage.site, selectedPage.url);
+  } else {
+    fetchSecondaryPanels(null, null);
+  }
+}
+
+function startPolling() {
+  poll();
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(poll, 15000);
+}
+
+// ── Window selector ───────────────────────────────────────────────────────
+document.querySelectorAll('.win-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.win-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    window_s = parseInt(btn.dataset.w);
+    startPolling();
+  });
+});
+
+// ── SSE ────────────────────────────────────────────────────────────────────
+function connectSSE() {
+  const dot = document.getElementById('status-dot');
+  const es = new EventSource('/stream');
+
+  es.onopen = () => {
+    dot.classList.add('live');
+    // load recent hits into ticker on connect
+    fetch('/api/recent?n=6').then(r => r.json()).then(rows => {
+      rows.reverse().forEach(tickerAdd);
+    });
+  };
+
+  es.onmessage = (e) => {
+    if (e.data === 'ping') return;
+    try {
+      const hit = JSON.parse(e.data);
+      tickerAdd(hit);
+      // bump rankings on every new hit (debounce to avoid hammering)
+      clearTimeout(connectSSE._pollDebounce);
+      connectSSE._pollDebounce = setTimeout(poll, 800);
+    } catch (_) {}
+  };
+
+  es.onerror = () => {
+    dot.classList.remove('live');
+    es.close();
+    setTimeout(connectSSE, 5000);  // reconnect
+  };
+}
+
+// ── Apps bar ──────────────────────────────────────────────────────────────
+const appsBar = document.getElementById('apps-bar');
+let prevAppCounts = {};
+
+async function pollApps() {
+  const data = await fetch(`/api/active-users?window=${window_s}`).then(r => r.json());
+  appsBar.innerHTML = '';
+  for (const [site, count] of Object.entries(data)) {
+    const pulsed = prevAppCounts[site] !== undefined && count !== prevAppCounts[site];
+    const chip = document.createElement('div');
+    chip.className = 'app-chip';
+    chip.innerHTML =
+      `<span class="app-name">${site}</span>` +
+      `<span class="app-count${pulsed ? ' pulse' : ''}" id="app-${site.replace(/\./g,'-')}">${count}</span>` +
+      `<span class="app-label">active now</span>`;
+    appsBar.appendChild(chip);
+    if (pulsed) setTimeout(() => {
+      const el = document.getElementById(`app-${site.replace(/\./g,'-')}`);
+      if (el) el.classList.remove('pulse');
+    }, 1500);
+  }
+  prevAppCounts = {...data};
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+startPolling();
+pollApps();
+setInterval(pollApps, 30000);
+connectSSE();
+</script>
+</body>
+</html>
